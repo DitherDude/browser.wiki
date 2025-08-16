@@ -1,4 +1,4 @@
-# :zap: Quick Start Guide
+# ⚡ Quick Start Guide
 > [!IMPORTANT]
 > This section contains _just_ enough information to get started using this project, and is by no means the most optimal configuration. It is advised to read the Complete Setup Guide (will link).
 
