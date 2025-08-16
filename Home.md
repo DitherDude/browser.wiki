@@ -1,1 +1,1 @@
-Welcome to the browser wiki!
+This wiki is a work in progress. Please head to [[Getting Started|getting-started#-quick-start-guide]] for now.
