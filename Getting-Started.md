@@ -1,6 +1,6 @@
 # ⚡ Quick Start Guide
 > [!IMPORTANT]
-> This section contains _just_ enough information to get started using this project, and is by no means the most optimal configuration. It is advised to read the Complete Setup Guide (will link).
+> This section contains _just_ enough information to get started using this project, and is by no means the most optimal configuration. It is advised to read the [Basic Setup Guide](#basic-setup-guide).
 
 1) Clone the repo.
 ```console
@@ -120,3 +120,25 @@ Make sure you have allowed port `6203` through your firewall.
 > user@linux:~/Downloads/browser$ cargo run --bin dns_cacher -- --sql-url mysql://user:pass@URL:port/database
 > ```
 > where `mysql://user:pass@URL:port/database` is the database location.
+
+# Basic Setup Guide
+## Flags
+Flags are the parameters passed into the executable binaries at runtime. Each `full-named` flag has an associated `short-named` flag with identical functionality. Note that some refinement may only be possible through `short-named` flags. See Binary Flag Ethics (will link) to gain a better understanding of how flags work across all [DitherDude](https://github.com/DitherDude) projects.
+### Currently Supported Flags
+| Binary | Short Name | Long Name | Expects | Required | Default |  Usage |
+|:------:|:----------:|:---------:|:-------:|:--------:|:-------:|--------|
+|**any**|`v`|`verbose`|-|No|`INFO`| Each instance of this flag bumps the logging level down by one, and likewise the verbosity up by one. (`INFO` => `DEBUG` => `TRACE`).|
+|`frontend`|`c`|`no-caching`|-|No|`true`|Disables using a local `cache.db` to store and lookup FQDN URLs. (`false` => no caching). Caching can cause pre-visited websites to load faster, at the cost of storage space.|
+|`frontend`|`d`|`data-saver`|-|No|`false`|Enables data saving optimisations. (`true` => use data saving optimisations). Currently, this disables the pre-loading of websites while you are typing into the addressbar. Note this option harms performace at the cost of saving Internet data.|
+|`frontend`|`r`|`refresh-stacks`|-|No|`false`|Forces `frontend` to re-scan for all stacks libraries, even if the `stacks.db` file exists. (`true` => force refresh stacks). Note that this is automatically run if the `stacks.db` file does not exist, and no stacks are provided in the `stacks` flag.|
+|`frontend`|`S`|`stacks`|`String`|No|-|Forces the stacks list to the specified string. This can be helpful to re-order the stacks sequence without modifying the `stacks.db` file.|
+|`frontend`|`s`|-|`String`|No|-|Appends the specified string to the stacks list. Note this differs from the above flag by not overwriting the stacks list.|
+|`server`|`d`|`directory`|`String`|**Yes**|-|The folder which the website is hosted within.|
+|`server`|`p`|`port`|`u32`|No|`6204`|The port `server` is to run on.|
+|`server`|`s`|`stacks`|`String`|No|-|The location of the stacks file. See Creating a stacks.txt File (will link).|
+|`dns_provider`|`o`|`overwrite`|-|No|`false`|Whether to overwrite the `dns_records` table if it is structurally misconfigured. (`true` => overwrite erroneous `dns_records` table). Ill-advised to run, as it may cause potential data loss.|
+|`dns_provider`|`p`|`port`|`u32`|No|`6202`|The port `dns_provider` is to run on.|
+|`dns_provider`|`s`|`sql-url`|`String`|No|`mysql://root:password@`<br>`localhost:3306/dns`| The url for the database to host the `dns_records` table.|
+|`dns_cacher`|`o`|`overwrite`|-|No|`false`|Whether to overwrite the `dns_cache` table if it is structurally misconfigured. (`true` => overwrite erroneous `dns_cache` table). Ill-advised to run, as it may cause potential data loss.|
+|`dns_cacher`|`p`|`port`|`u32`|No|`6203`|The port `dns_cacher` is to run on.|
+|`dns_cacher`|`s`|`sql-url`|`String`|No|`mysql://root:password@`<br>`localhost:3306/dns`| The url for the database to host the `dns_cache` table.|
