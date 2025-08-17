@@ -16,7 +16,7 @@ The client will initiate a connection with the server with a data packet of size
 |`4`|`7`|`u32`|Client version minor (e.g. the 7 in `3.7.2`)|
 |`8`|`11`|`u32`|Client version patch ("tiny") (e.g. the 2 in `3.7.2`)|
 
-This version is then compared against `server`'s version. See Compatibility (will link) to determinine if either:
+This version is then compared against `server`'s version. See [[Compatibility|Universal-Information#compatibility]] to determinine if either:
 - The client's version is too new for `server` and is not compatible => return error code `DOWNGRADE_REQUIRED`.
 - The client's version it too old for `server` and is not compatible => return error code `UPGRADE_REQUIRED`.
 
