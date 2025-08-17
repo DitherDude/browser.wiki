@@ -96,3 +96,22 @@ While in this documentation status codes are referred to by their name, each sta
 |`LOOP_DETECTED`|`508u32`|`Local`|A recursive request (see `FOUND` and `GONE`) has looped. Client is terminating lookup to avoid panic (like stackoverflow or hang).|
 |`BAD_RESPONSE`|`512u32`|`Local`|`server` responded with something `client` did not expect.|
 
+## Compatibility
+Before `server` and `client` negotiate information, they should both ensure that they are using the correct API version to communicate. If `client`'s API version is newer than `server`'s and is not backward-compatible, `server` sends [Status Code](#status-codes) `DOWNGRADE_REQUIRED`. Likewise, if `client` is too old, `server` sends `UPGRADE_REQUIRED`. In an example version `7.5.2`, `7` is the "Major", `5` is the "Minor", and `2` is the "Patch" ("Tiny").
+
+The following rules are used to determine whether `client` and `server` are compatible:
+- Is the `Major` of `client` or `server` equal to `0`?
+  - Yes: Compare `client`'s `Minor` to `server`'s
+    - `client`'s is greater: return error `DOWNGRADE_REQUIRED`.
+    - `client`'s is less: return error `UPGRADE REQUIRED`.
+    - equal:
+      - Is the `Tiny` of `client` greater than `server`'s?
+        - Yes: return error `DOWNGRADE_REQUIRED`.
+        - No: APIs compatible, resume action.
+  - No: Compare `client`'s `Major` to `server`'s
+    - `client`'s is greater: return error `DOWNGRADE_REQUIRED`.
+    - `client`'s is less: return error `UPGRADE REQUIRED`.
+    - equal:
+      - Is the `Minor` of `client` greater than `server`'s?
+        - Yes: return error `DOWNGRADE_REQUIRED`.
+        - No: APIs compatible, resume action.
