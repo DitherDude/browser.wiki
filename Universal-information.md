@@ -1,0 +1,45 @@
+> [!NOTE]
+> All the information below is not unique to this specific repo, but concepts and laws I structure my code around, or methods that are standardised across my [Github projects](https://github.com/DitherDude). As a result, this page will likely move _outside_ of this repo, as its concepts can apply to virtually all of my Rust projects.
+> 
+> Toward the end of 2024, I completely migrated from being a Windows "power-user" to a Linux (Kubuntu & Arch) daily-driver, and have since migrated from C# to Rust. Therefore, the below _does not_ apply to any of my C# projects.
+
+# Rust Language-Specific Ethics
+This is a small list of laws I will always oblige by when using the Rust language, and by extension will advocate strongly that all contributions to any of my code follow these guidelines.
+
+## expect()
+This one ties in strongly with the next law. Using `.expect()` in code shows careless error handling, as this always results in a panic - even if the error could've been preempted and safely handled. For example, if the user is requested to type in a username, and the readline has `.expect("Missing Username!");`, the program will panic, and the user will have to restart the program all over again - which could be very unfortunate if the user accidentally hit the `Return` key. Wrapping this in a `match` statement (or a `loop`) can instead check for a `Err(_)` value, and re-request the username, without needing the panic the program.
+
+## unwrap()
+I swear you are trying to kill me. For example, even if there is a malicious user who sends a packet with no data, the server can still send a graceful termination message, without bloating the program output with `called unwrap() on None`.
+
+## package.workspace = true
+I **NEVER** want to have to deal with an issue where "it is working in `server` but then not working in `client`... even though the exact same code!? Oh right the `important-package` is version `2.0.3` in `server` and `1.18.4` in `client`..."
+
+**ALL** packages are to be declared in the workspace's `Cargo.toml` file. If `client` needs to use say `random`, in the workspace `Cargo.toml` it will have `random = "0.14.0"`, and in `client`'s `Cargo.toml`, it will read `random.workspace = true`.
+
+## Byte Conversion
+There are two ways to convert bytes to numbers: Little Endian and Big Endian. All my projects use **Little Endian** to en/decode bytestreams. There was no special reason for this decision, aside for that is what was used in the tutorial I followed to understand how to use Rust's `TcpStream`.
+
+# Utilities
+These functions are generally found in `./utils/src/lib.rs`, and are usually the same across projects. Newer projects may contain _extended_ implementations of these functions, but are still backward-compatible (i.e. you can replace these functions in older projects with their implementation in newer projects, and they should work flawlessly).
+
+## How To Write A Packet
+Server-and-Client applications need a uniform method to send and receive data - one that allows for virtually unlimited data to be sent in a single 'packet', with as little additional overhead as possible. All data transfers use TCP. The `utils` crate is the only place in my repos that use the `read` and `write` methods on my `TcpStream` objects, as all data _must_ be transferred through this protocol.
+
+A 'hello' packet preempts every block of data that is sent.  This special packet tells the receiver how many bytes to expect to read in the packet. This helps mitigate programs hanging while expecting data that will never come. This packet is `2b` long, and has three variants:
+| Value | Implication |
+|:-----:|-------------|
+|`0x0000`|Null terminator. This is sent after a `0xFFFF` if the data exactly fills the buffer to indicate to stop receiving data.|
+|`0x0001..0xFFFF`|Expect packet of this specified length, and return read data.|
+|`0xFFFF`|Expect packet of length `65,535b` (or 65.535KB), and await another packet to arrive.|
+
+Directly afterward, the sender sends a block of data to fill the length it announced in the 'hello' packet. Therefore, if a `server` wishes to communicate `Hello, World!` to a `client`, the packet will look as such:
+```console
+\x0D\x00
+\x48\x65\x6C\x6C\x6F\x2C\x20\x57\x6F\x72\x6C\x64\x21
+```
+This translates to:
+- Expect `13b`
+- Read string `Hello, World!`
+
+Obviously, the data transmision protocol will not convert the data to a string, and will instead return it as a vector of `Bytes`.
