@@ -9,22 +9,24 @@
 > [!WARNING]
 > This is _not_ the guide for how to host a website, but rather how to construct the server framework. See Hosting a Website (will link) if you wish to build a website instead.
 ## On Connection
-The client will initiate a connection with the server with a data packet of size 14 bytes or greater. If the data is too short, the server responds with a `TOO_SMALL` error code. The data received it to be chunked accordingly:
+The client will initiate a connection with the server with a data packet of size 14 bytes or greater. If the data is too short, the server responds with a `TOO_SMALL` error code. The data received is to be chunked accordingly:
 | Bytes start | Bytes stop | Data type | Usage |
 |:-----------:|:----------:|:---------:|-------|
 |`0`|`3`|`u32`|Client version major (e.g. the 3 in `3.7.2`)|
 |`4`|`7`|`u32`|Client version minor (e.g. the 7 in `3.7.2`)|
 |`8`|`11`|`u32`|Client version patch ("tiny") (e.g. the 2 in `3.7.2`)|
+
 This version is then compared against `server`'s version. See Compatibility (will link) to determinine if either:
 - The client's version is too new for `server` and is not compatible => return error code `DOWNGRADE_REQUIRED`.
 - The client's version it too old for `server` and is not compatible => return error code `UPGRADE_REQUIRED`.
-We now only focus on bytes `12` and onward.
+
+`data` is now set to bytes `12` and onward.
 > [!NOTE]
-> As of version 0.1.1, the server checks if the data is empty here. I have no idea why I implemented this, as we confirmed earlier that the data is at least `13b`, meaning that there would be at least `1b` of data after trimming, and by extension this check will never run.
+> As of version 0.1.1, the server checks if the data is empty here. I have no idea why I implemented this, as we confirmed earlier that the data is at least `13b`, meaning that there would be at least `1b` of data after trimming, and therefore this check will never run.
 
 | Bytes start | Bytes stop | Data type | Usage |
 |:-----------:|:----------:|:---------:|-------|
-|`0`|{x∈Z<sup>+</sup> ∣ x≡0(mod5)}|`UTF-8`|Stacks supported by client. Grouped as char sets of `5b`, and terminated by a `/` byte.|
+|`0`|`{x ∈ Z⁺ ∣ x≡0 (mod 5)}`|`UTF-8`|Stacks supported by client. Grouped as char sets of `5b`, and terminated by a `/` byte.|
 |`x+1`|`x+1`|`Byte` => `0x2F`|Terminator of stacks field. Indicates the start of the request location.|
 |`x+2`|`EOF`|`String`|The location which the user requests to access.|
 
@@ -33,6 +35,9 @@ The following is looped until the `0x2F` character is reached:
 2) Five bytes are popped off the front of data, and appended to an array of `[u8; 5]` (array of unknown quantity of array of type `Byte` grouped in sets of 5).
 3) If data is empty, return error `UNPROCESSABLE`.
 4) If `data[0]` (the first `Byte` of data) is `0x2F` (the `/` character), exit the loop.
+
+> [!TIP]
+> As there are 256 `UTF-8` characters, and the only limitation is that a stack name cannot start with a `/` character, this means that there is a total of `255*(256^4)=1,095,216,660,480` possible stacks that could be implemented!
 
 A sample packet could look like this:
 ```console
@@ -58,19 +63,19 @@ user@linux:/path/to/website$
 ```
 
 > [!TIP]
-> while I have a space between the stacks and the protocol, this is not needed, as the first `5b` represent the stack, and the protocol is whitespace trimmed. This means that the first line could also read `MRKDNindex.md` or `MRKDN    index.md`.
+> While I have a space between the stacks and the protocol, this is not needed, as the first `5b` represent the stack, and the protocol is whitespace trimmed. This means that the first line could also read `MRKDNindex.md` or `MRKDN    index.md`.
 
 ### Relative protocol
 ```console
 MRKDN index.md
 ```
 This is the most common protocol. This indicates that the following should be appended to the end of the request; i.e.
-- Client requests endpoing `/` => file at `/path/to/website/index.md` is returned.
+- Client requests endpoint `/` => file at `/path/to/website/index.md` is returned.
 - Client requests endpoint `/page` => file at `/path/to/website/page/index.md` is returned.
 - Client requests endpoint `////////account/login//////` => file at `/path/to/website/account/login/index.md` is returned.
 
 If the requested file does not exist, `server` returns error `NOT_FOUND`.
-If the requested file exists but `server` cannot access it (e.g. missing required permissions), returns error `NOT_FOUND`. I don't know why it does this, in a future commit I will change this to error code `FORBIDDEN`.
+If the requested file exists but `server` cannot access it (e.g. missing required permissions), returns error `NOT_FOUND`. I don't know why it does this, in a future commit I may change this to error code `FORBIDDEN`.
 
 ### Definite protocol
 ```console
@@ -78,4 +83,40 @@ HTMLX /index.htmx
 ```
 This protocol will _always_ point to the same file, regardless of the endpoint; i.e.
 - Client requests endpoint `/` => file at `/path/to/website/index.htmx` is returned.
-- Client requests endpoint `/` => file at `/path/to/website/index.htmx` is returned.
+- Client requests endpoint `/page` => file at `/path/to/website/index.htmx` is returned.
+- Client requests endpoint `////////account/login//////` => file at `/path/to/website/index.htmx` is returned.
+
+If the file at `/path/to/website/index.htmx` doesn't exist, error code `SHAT_THE_BED` is returned, as this is the result of a server-side misconfiguration.
+
+
+### Wildcard protocol
+```console
+RWDTA
+```
+This protocol points to the file specified by the user's endpoint; i.e.
+- Client requests endpoint `/` => return error `NOT_FOUND` (as no file can exist with no name).
+- Client requests endpoint `/page` => file at `/path/to/website/page` is returned.
+- Client requests endpoint `/forbidden/logs/credit_cards.csv` => file at `/path/to/website/forbidden/logs/credit_cards.csv` is returned.
+
+> [!NOTE]
+> The Wildcard protocol uses the exact same method as the Define protocol; i.e. the returned file is `{endpoint}/{protocol}`. This means that technically requesting Wildcard `/page` will request `/page/`. However, the `pathcheck()` function (which determines if the path is safe to access; e.g. `/../../passwords.txt` should in theory point to `/path/passwords.txt`, but this is caught and blocked) will trim the excess `/` at the end when creating the path buffer, returning file `/path/to/website/page`.
+If the requested file doesn't exist, error code `NOT_FOUND` is returned.
+## Returning the File
+If a file is to be returned to the client, the return packet is structured as so:
+
+| Bytes start | Bytes stop | Data type | Usage |
+|:-----------:|:----------:|:---------:|-------|
+|`0`|`3`|`Byte` => `0xC8000000`|Success status code|
+|`4`|`8`|`String`|Stack server used. As `server` might not use the first stack the user requested, `server` reports to the client which stack was used|
+|`9`|`EOF`|`String`|Content of file to be returned to the client.|
+
+A sample response could look like this:
+```console
+\xC8\x00\x00\x00\x4D\x52\x4B\x44\x4E\x23\x20\x48\x65\x6C\x6C\x6F\x2C\x20\x57\x6F\x72\x6C\x64\x21
+```
+which translates to:
+- `server` responds to request with staus code `SUCCESS`.
+- `server` resolved to stack `MRKDN`.
+- `server` sent file payload of `# Hello, World!` to client.
+
+The connection to the client is now dropped silently, and the connection handshake is over.
