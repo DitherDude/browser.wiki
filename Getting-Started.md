@@ -136,7 +136,7 @@ Flags are the parameters passed into the executable binaries at runtime. Each `f
 |`frontend`|`s`|-|`String`|No|-|Appends the specified string to the stacks list. Note this differs from the above flag by not overwriting the stacks list.|
 |`server`|`d`|`directory`|`String`|**Yes**|-|The folder which the website is hosted within.|
 |`server`|`p`|`port`|`u32`|No|`6204`|The port `server` is to run on.|
-|`server`|`s`|`stacks`|`String`|No|-|The location of the stacks file. See Creating a stacks.txt File (will link).|
+|`server`|`s`|`stacks`|`String`|No|-|The location of the stacks file. See [[Creating a stacks.txt File\|Low‐Level-API-Usage#creating-a-stackstxt-file]].|
 |`dns_provider`|`o`|`overwrite`|-|No|`false`|Whether to overwrite the `dns_records` table if it is structurally misconfigured. (`true` => overwrite erroneous `dns_records` table). Ill-advised to run, as it may cause potential data loss.|
 |`dns_provider`|`p`|`port`|`u32`|No|`6202`|The port `dns_provider` is to run on.|
 |`dns_provider`|`s`|`sql-url`|`String`|No|`mysql://root:password@`<br>`localhost:3306/dns`| The url for the database to host the `dns_records` table.|
