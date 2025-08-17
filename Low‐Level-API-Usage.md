@@ -43,16 +43,16 @@ which translates to:
 - Client supports protocols `MRKDN` and `HTMLX`. As `MRKDN` is before `HTMLX`, `MRKDN` is preferred over `HTMLX`.
 - Client would like to access endpoint `/page`.
 
-`server` then loops through each client protocol, first to last. If the server supports the stack specified by the client (see [Creating a stacks.txt File](#creating-a-stacks.txt-file)), the stack is selected, and the loop is exited.
+`server` then loops through each client protocol, first to last. If the server supports the stack specified by the client (see [Creating a stacks.txt File](#creating-a-stackstxt-file)), the stack is selected, and the loop is exited.
 If no stack could be selected, return error `UNPROCESSABLE`.
 
 ## Creating a stacks.txt File
-This is the file used by `server` to define how stacks are to be parsed. There are three different types of stack protocols: Relative, Definite, and Wildcard. The following example showcases the usage of all three types of protcols.
+This is the file used by `server` to define how stacks are to be parsed. There are three different types of stack protocols: Relative, Definite, and Wildcard. The following example showcases the usage of all three types of protcols, and will be used for the explanation of each protocol below. For this example, assume your website is hosted on `/path/to/website`.
 
 ```console
 user@linux:/path/to/website$ cat stacks.txt
 MRKDN index.md
-HTMLX /index.html
+HTMLX /index.htmx
 RWDTA
 user@linux:/path/to/website$
 ```
@@ -64,9 +64,18 @@ user@linux:/path/to/website$
 ```console
 MRKDN index.md
 ```
-This is the most common protocol. This indicates that the following should be appended to the end of the request, i.e.
+This is the most common protocol. This indicates that the following should be appended to the end of the request; i.e.
 - Client requests endpoing `/` => file at `/path/to/website/index.md` is returned.
 - Client requests endpoint `/page` => file at `/path/to/website/page/index.md` is returned.
 - Client requests endpoint `////////account/login//////` => file at `/path/to/website/account/login/index.md` is returned.
+
 If the requested file does not exist, `server` returns error `NOT_FOUND`.
-If the requested file exists but `server` cannot access it (e.g. missing required permissions), returns error `NOT_FOUND`. I don't know why it does this, in a future commit I will change this to `FORBIDDEN`
+If the requested file exists but `server` cannot access it (e.g. missing required permissions), returns error `NOT_FOUND`. I don't know why it does this, in a future commit I will change this to error code `FORBIDDEN`.
+
+### Definite protocol
+```console
+HTMLX /index.htmx
+```
+This protocol will _always_ point to the same file, regardless of the endpoint; i.e.
+- Client requests endpoint `/` => file at `/path/to/website/index.htmx` is returned.
+- Client requests endpoint `/` => file at `/path/to/website/index.htmx` is returned.
