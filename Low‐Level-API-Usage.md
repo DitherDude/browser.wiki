@@ -2,7 +2,7 @@
 > This section contains information on how all crates in this repo work at the network level, allowing for recreation and modification without the requirement for understanding the Rust code included. This section is recommended for **technologically advanced users**.
 
 > [!CAUTION]
-> Where this section says 'packet', it is **NOT** referring to a standard TCP packet. While this repo _does_ use TCP, it uses a special header value unique to all [DitherDude](https://github.com/DitherDude) networking projects. See How to Write a Packet (will link) before blindly attempting to implement the below functionality.
+> Where this section says 'packet', it is **NOT** referring to a standard TCP packet. While this repo _does_ use TCP, it uses a special header value unique to all [DitherDude](https://github.com/DitherDude) networking projects. See [[How to Write a Packet|Universal-Information#how-to-write-a-packet]] before blindly attempting to implement the below functionality.
 > 
 > Additionally, where this section mentions usage of status/error codes, this refers to a custom implementation of HTTP status codes. This means status codes used may have a slightly different implication to standard HTTP status codes, or include non-standard status codes. See Status Codes (will link) for a comprehensive list of how to map status codes to u32 byte chunks, and Sending Error Codes (will link) when a fatal error is to be reported to the client.
 # Server
