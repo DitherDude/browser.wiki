@@ -43,3 +43,56 @@ This translates to:
 - Read string `Hello, World!`
 
 Obviously, the data transmision protocol will not convert the data to a string, and will instead return it as a vector of `Bytes`.
+
+## Sending Error Codes
+If and when something goes wrong, `server` should notify `client` that an irrecoverable state has been reached, and thus the connection needs to be terminated. As [Status Codes](#status-codes) are `u32`, `client` knows `server` has faulted if the received data is of length `4b`. An error response could look as such:
+```console
+\xA5\x01\x00\x00
+```
+This translates to:
+- `server` has received the data successfully, but is unsure what to do with the data (See [Status Codes](#status-codes) for a full breakdown)
+
+Once an error packet is sent to `client`, the connection is instantly terminated.
+
+## Status Codes
+Whenever `server` sends a response to `client`, `client` needs to what happened if there was an error, or how something succeeded - as sometimes even when the request is completed successfully, some data was mutated. Status codes have three variants: Error, Informative, and Local. 
+> [!WARNING]
+> While these are _based off_ HTTP status codes, some functionality may differ from [IANA's implementation](https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml), or some codes may exist here that are not real HTTP status codes.
+
+### Errors
+These indicate that `server` reached an invalid state. `server` is now acknowledging that is cannot continue with the request, and thus is gracefully terminating the handshake.
+
+### Informative
+These indicate that `server` successfully processed the data. These are usually (but not bound to be) attached to a response. These can also indicate that while the request completed, the response may not reflect the response `client` was expecting.
+
+### Local
+These are not sent over the network, but rather baked into either the `server` or the `client` to indicate that something internal went wrong.
+> [!CAUTION]
+> As of writing, Local statuses are in groups `4xx` and `5xx`, respectively. As this subset of statuses is not sent with a data packet, they will likely be moved to their own status group.
+
+---
+
+While in this documentation status codes are referred to by their name, each status code corresponds to a `u32` integer value. Though the code for the `utils` crate has a basic explanation for each error code, This table attempt to elaborate here on the underlying meaning of each status code.
+
+| Name | Value | Type | Implication |
+|:----:|:-----:|:----:|-------------|
+|`TEST_NOT_IMPLEMENTED`|`0u32`|-|Spare testing error code, used as placeholders for WIP protocols.|
+|`SUCCESS`|`200u32`|`Info`|`server` was able to successfully complete `client`'s request.|
+|`NON_AUTHORITATIVE`|`203u32`|`Info`|Request completed, but something is likely incorrect with the response.|
+|`PERMANENT_REDIRECT`|`301u32`|`Error`|`server` has relocated. Please re-route all future requests to the new location (usually specified in the response).|
+|`FOUND`|`302u32`|`Info`|While `client` expects no more data to be received in a recursive request, `server` affirms that there is an additional followup.|
+|`BAD_REQUEST`|`400u32`|`Error`|This type of request is not implemented for this `server`. Likely cause of `client` expecting `server` to be of different type.|
+|`TOO_SMALL`|`402u32`|`Error`|`server` expected a larger packet.|
+|`FORBIDDEN`|`403u32`|`Error`|`client` is not allowed to access this resource.|
+|`NOT_FOUND`|`404u32`|`Error`|`server` cannot find the file `client` has requested.|
+|`GONE`|`410u32`|`Info`|While `client` expects additional responses in a recursive request, `server` affirms that there is no more data to be received. This is the opposite of `FOUND`.|
+|`MISDIRECTED`|`421u32`|`Error`|`server` tried to complete request, but exhausted all attempts to do so.|
+|`UNPROCESSABLE`|`422u32`|`Error`|While the request was correctly formatted, `server` does not support the protcol `client` expects.|
+|`UPGRADE_REQUIRED`|`426u32`|`Error`|`client` is too old for `server`, and incompatible. `server` advises `client` to upgrade API versions.|
+|`DOWNGRADE_REQUIRED`|`427u32`|`Error`|`client` is too new for `server`, and incompatible. `server` advises `client` to downgrade API versions.|
+|`HOST_UNREACHABLE`|`432u32`|`Local`|`server` does not exist, or cannot be reached. `client` or `server` is likely offline.|
+|`SHAT_THE_BED`|`433u32`|`Local`|`client` reached an invalid state.|
+|`NOT_IMPLEMENTED`|`501u32`|`Error`|{Unused}|
+|`LOOP_DETECTED`|`508u32`|`Local`|A recursive request (see `FOUND` and `GONE`) has looped. Client is terminating lookup to avoid panic (like stackoverflow or hang).|
+|`BAD_RESPONSE`|`512u32`|`Local`|`server` responded with something `client` did not expect.|
+
