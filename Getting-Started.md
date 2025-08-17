@@ -77,8 +77,9 @@ This should result in the following error if executed successfully:
     Finished
 ERROR server: Cannot find stacks file:
 user@linux:~/Downloads/browser$
+
 ```
-The server expects a `stacks.txt` file in the root directory (in this example, `/path/to/website/stacks.txt`). See Creating a stacks.txt File (will link) for information on how to construct this file. Once you have created a `stacks.txt` file, re-run the above command.
+The server expects a `stacks.txt` file in the root directory (in this example, `/path/to/website/stacks.txt`). See [[Creating a stacks.txt File|Low‐Level-API-Usage#creating-a-stackstxt-file]] for information on how to construct this file. Once you have created a `stacks.txt` file, re-run the above command.
 ```console
 user@linux:~/Downloads/browser$ cargo run --bin server -- --directory /path/to/website
 INFO server: Listening on port 6204. Server setup OK!
