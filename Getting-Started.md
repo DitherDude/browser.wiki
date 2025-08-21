@@ -124,7 +124,7 @@ Make sure you have allowed port `6203` through your firewall.
 
 # Basic Setup Guide
 ## Flags
-Flags are the parameters passed into the executable binaries at runtime. Each `full-named` flag has an associated `short-named` flag with identical functionality. Note that some refinement may only be possible through `short-named` flags. See Binary Flag Ethics (will link) to gain a better understanding of how flags work across all [DitherDude](https://github.com/DitherDude) projects.
+Flags are the parameters passed into the executable binaries at runtime. Each `full-named` flag has an associated `short-named` flag with identical functionality. Note that some refinement may only be possible through `short-named` flags. See [[Binary Flags|Universal-Information#binary-flags]] (will link) to gain a better understanding of how flags work across all [DitherDude](https://github.com/DitherDude) projects.
 ### Currently Supported Flags
 | Binary | Short Name | Long Name | Expects | Required | Default |  Usage |
 |:------:|:----------:|:---------:|:-------:|:--------:|:-------:|--------|
