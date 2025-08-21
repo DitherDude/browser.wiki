@@ -17,9 +17,6 @@ I **NEVER** want to have to deal with an issue where "it is working in `server` 
 
 **ALL** packages are to be declared in the workspace's `Cargo.toml` file. If `client` needs to use say `random`, in the workspace `Cargo.toml` it will have `random = "0.14.0"`, and in `client`'s `Cargo.toml`, it will read `random.workspace = true`.
 
-## Byte Conversion
-There are two ways to convert bytes to numbers: Little Endian and Big Endian. All my projects use **Little Endian** to en/decode bytestreams. There was no special reason for this decision, aside for that is what was used in the tutorial I followed to understand how to use Rust's `TcpStream`.
-
 # Utilities
 These functions are generally found in `./utils/src/lib.rs`, and are usually the same across projects. Newer projects may contain _extended_ implementations of these functions, but are still backward-compatible (i.e. you can replace these functions in older projects with their implementation in newer projects, and they should work flawlessly).
 
@@ -115,3 +112,64 @@ The following rules are used to determine whether `client` and `server` are comp
       - Is the `Minor` of `client` greater than `server`'s?
         - Yes: return error `DOWNGRADE_REQUIRED`.
         - No: APIs compatible, resume action.
+
+# General Programming Ethics
+These aren't necessarily related to Rust, but more a universal set of rules that help with continuity across my projects.
+
+## Byte Conversion
+There are two ways to convert bytes to numbers: Little Endian and Big Endian. All my projects use **Little Endian** to en/decode bytestreams. There was no special reason for this decision, aside for that is what was used in the tutorial I followed to understand how to use Rust's `TcpStream`.
+
+## Binary Flags
+> [!NOTE]
+> Binary as in compiled executable, _not_ as in there are two types of flags.
+
+...but actually, there _are_ two types of flags. Usually, each Long-Named flag will have an identical Short-Named flag that performs the exact same functionalilty.
+
+### Short-Named Flags
+Short-Named flags will always start with a hyphen ("`-`") character, followed by a single, case-sensitive character, like `-v` or `-R`. As all Short-Named flags are only one character long, they can be concatenated, so `-a -B -c` becomes `-aBc`.
+
+### Long-Named Flags
+Long-Named flags will always start with a double-hyphen ("`--`"), and usually spell out their functionality to make them easier to remember. As such, Long-Named flags cannot be concatenated like Short-Named flags. A sample Long-Named flag may look like `--enable-feature`. Long-Named flags and Short-Named flags can be used in conjuction with each other on the same binary.
+
+### Arguments
+Some flags take arguments to be passed into the program. Unless otherwise specified, the **last** declaration of a flag value takes precedence over prior declarations. A sample flag is `--port`, where this flag takes a port number as an argument to be passed to the program.
+```console
+# Sets the port to "5"
+./program --port 5
+
+# Sets the port to "5", using Short-Named flags
+./program -p 5
+
+# Sets the port to "4", and then overrides the port to "5"
+./program --port 4 --port 5
+```
+With concatenated Short-Named flags, each flag that requires an argument consumes the next argument of the command-line.
+```console
+# 'p' gets "Arg1", 'q' gets "Arg2 Arg2.5", and 'r' gets "Arg3"
+./program -pqr Arg1 "Arg2 Arg2.5" Arg3
+```
+However, this _only_ applies for flags that take arguments:
+```console
+# 'p' => consumes an argument (u16)
+# 'v' => no consumption
+# 'b' => no consumption
+# 'i' => consumes an argument (FilePath)
+# 'o' => consumes an argument (FilePath)
+./program -pvpbio 5 3 /file/in /file/out
+# 'p' set to "5" but overwritten to '3', 'v' and 'b' are both enabled, 'i' is set to "/file/in" and 'o' is set to "/file/out".
+```
+### Incrementors
+These flags don't take values, but rather update a value for each instance of the flag. This is currently only employed in the `--verbose`/`-v` flag.
+```console
+# Increase verbosity from "INFO" (default) to "DEBUG" (one after INFO):
+./program --verbose
+
+# Increase verbosity to "TRACE" (one after DEBUG):
+./program -vv
+```
+
+### Red Herrings
+Any argument that does not start with `-` or `--` is ignored. It is therefore possible to write sentences in the command line arguments, as long as the Red Herrings do not interfere with any argumentative flags.
+```console
+./program dont forget to change the -pov 15 /file.out option!
+# Assuming same variables as prior example, 'p' consumes "15", and 'o' consumes "/file.out". 
