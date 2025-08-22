@@ -120,3 +120,32 @@ which translates to:
 - `server` sent file payload of `# Hello, World!` to client.
 
 The connection to the client is now dropped silently, and the connection handshake is over.
+
+## DNS Provider
+> [!CAUTION]
+> The code of version `0.1.1` is completely fucked up. While I will fix it in a future commit, for now I will preempt each erroneous section of the API with a CAUTION box like this.
+
+## On Connection
+The client will initiate a connection with the server with a data packet of size 14 bytes or greater. If the data is too short, the server responds with a `TOO_SMALL` error code. The data received is to be chunked accordingly:
+| Bytes start | Bytes stop | Data type | Usage |
+|:-----------:|:----------:|:---------:|-------|
+|`0`|`3`|`u32`|Client version major (e.g. the 3 in `3.7.2`)|
+|`4`|`7`|`u32`|Client version minor (e.g. the 7 in `3.7.2`)|
+|`8`|`11`|`u32`|Client version patch ("tiny") (e.g. the 2 in `3.7.2`)|
+
+This version is then compared against `server`'s version. See [[Compatibility|Universal-Information#compatibility]] to determinine if either:
+- The client's version is too new for `server` and is not compatible => return error code `DOWNGRADE_REQUIRED`.
+- The client's version it too old for `server` and is not compatible => return error code `UPGRADE_REQUIRED`.
+> [!CAUTION]
+> `is_last_block` is likely supposed to be byte `12`. I will confirm this when I write the Backend page.
+
+`data` is set to bytes `13` and onward, and `is_last_block` (Bool) is set to byte `13`
+| Bytes start | Bytes stop | Data type | Usage |
+|:-----------:|:----------:|:---------:|-------|
+|`12`|`12`|`Garbage`|`{UNUSED}. Likely supposed to be the value for `is_last_block`.|
+|`13`|`13`|`Bool`|`is_last_block`. Note how this is _also_ the first byte of `data`.|
+|`13`|`EOF`|`String`|`data`; The block in a DNS chain that the user is requesting.|
+
+### `is_last_block: Bool`
+> [!NOTE]
+> For this example, assume the user requests to resolve `my.site.com`. To prevent confusion with future websites, I will use local `192.168.0.XXX` IPs as the "resolved" addresses. 
