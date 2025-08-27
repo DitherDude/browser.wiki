@@ -177,15 +177,13 @@ A sample `PERMANENT_REDIRECT` response could look like this:
 which translates to:
 - `dns_provider` has moved to `192.168.0.2` port `6202`. All future DNS queries intended for this `dns_provider` should be instead forwarded to `192.168.0.2:6202`.
 
-The connection to `client` is now dropped silently, and the connection handshake is over.
-
 ### Requested Block Record.
-If the `.` record is non-existent, or doesn't have `dns_ip` and `dns_port` values, the database is re-queried for `client`'s specified block's `domain_ip`, `domain_port`, `dns_ip`, and `dns_port` fields. In this example, this would be the `my` block of the `site` `dns_provider`, OR the `site` block of the `com` `dns_provider`. If the record does not exist, see [[Missing Record|#missing-record]]. `is_last_bool` is mow checked.
+If the `.` record is non-existent, or doesn't have `dns_ip` and `dns_port` values, the database is re-queried for `client`'s specified block's `domain_ip`, `domain_port`, `dns_ip`, and `dns_port` fields. In this example, this would be the `my` block of the `site` `dns_provider`, OR the `site` block of the `com` `dns_provider`. If the record does not exist, see [Resolve Wildcard](#resolve-wildcard). `is_last_block` is mow checked.
 
 > [!CAUTION]
-> The `is_last_bool` implementation of status codes is a literal hellhole. I will have to investigate if the below implementation of `GONE` is correct OR if it should align with the one specified in [[Universal Information|Universal-Information#status-codes]], and update the code. It should be assumed, however, that the implementation specified in [[Universal Information|Universal-Information#status-codes]] is correct, and that the `dns_provider` code below is corrupted.
+> The `is_last_block` implementation of status codes is a literal hellhole. I will have to investigate if the below implementation of `GONE` is correct OR if it should align with the one specified in [[Universal Information|Universal-Information#status-codes]], and update the code. It should be assumed, however, that the implementation specified in [[Universal Information|Universal-Information#status-codes]] is correct, and that the `dns_provider` code below is corrupted.
 
-#### `is_last_bool` (True)
+#### `is_last_block` (True)
 If the record has `domain_ip` and `domain_port`, the record is returned to `client` in the format `{domain_ip}:{domain_port}` with status code `SUCCESS`. E.g.
 ```console
 \xC8\x00\x00\x00\x31\x39\x32\x2E\x31\x36\x38\x2E\x30\x2E\x33\x3A\x36\x32\x30\x34
@@ -211,3 +209,51 @@ A sample response could be:
 ```
 which translates to
 - `dns_provider` has found the requested record, but there was no data associated with it.
+
+#### `!is_last_block` (False)
+> [!CAUTION]
+> Status codes `SUCCESS` and `FOUND` below should likely be swapped.
+
+If the record has `dns_ip` and `dns_port`, the record is returned to client in the format {dns_ip}:{dns_port} with status code FOUND. E.g.
+```console
+\x2E\x01\x00\x00\x31\x39\x32\x2E\x31\x36\x38\x2E\x30\x2E\x33\x3A\x36\x32\x30\x32
+```
+which translates to
+- Intermediary block points to the `dns_provider` at `192.168.0.3` port `6202`.
+
+If the record does not has a `dns_ip` or `dns_port`, (i.e. these values are NULL`), `domain_ip` and `domain_port` are read. If they exist, they are returned to `client` with status code `SUCCESS` in the format `{domain_ip}:{domain_port}`. E.g.
+```
+\xC8\x00\x00\x00\x31\x39\x32\x2E\x31\x36\x38\x2E\x30\x2E\x33\x3A\x36\x32\x30\x34
+```
+which translates to
+- Status code `SUCCESS`
+- `dns_provider` acknowledges that `client` requested this record as an intermediary block - i.e. as a `DNS`. However, the record held a `domain` value instead of the requested `DNS` value. Hence, while the record _was_ found, there is no `dns_provider` at the specified location. The `domain` value in the record points to `192.168.0.3` port `6204`.
+
+If the record is missing all four fields (i.e. they are all NULL, but the record does exist), see [Resolve Wildcard](#resolve-wildcard).
+> [!CAUTION]
+> This _should_ return the status code `GONE` like it does for `is_last_block` (True).
+
+### Resolve Wildcard
+If the record cannot be found, the `.` record is _again_ queried - but this time for the fields `domain_ip` and `domain_port`. The location these feilds point to indicate where the next sister `dns_provider` is located. Think of this as a kind of webring: This record ties in numerous `dns_provider`s into one long chain. If the current `dns_provider` exhausts its records, it returns to the client a location where the next `dns_provider` is, the the query can be resumed there. Think of an example where there is `provider1` which holds records starting with `a-m`, and `provider2` which holds records starting with `n-z`. If `client` requests `website` from `provider1`, `provider1` will exhaust its database, as it does not hold records starting with the letter `w`, and thus tells `client` where the sister `provider2` is. `client` will then repeat the request for `website` to `provider2`, who has the record. `provider2` will return the result as shown above (will link). This Wildcard record is returned to `client` with status code `NON_AUTHORITATIVE` in the format `{domain_ip}:{domain_port}`. E.g.
+```console
+\xCB\x00\x00\x00\x31\x39\x32\x2E\x31\x36\x38\x2E\x30\x2E\x34\x3A\x36\x32\x30\x32
+```
+which translates to
+- `dns_provider` has exhausted its database, and couldn't find the specifed record. However, `client` should be aware that `dns_provider` located at `192.168.0.4` port `6202` is the next `dns_provider` in the chain, and should be queried for the requested record.
+
+> [!WARNING]
+> It is possible that the Wildcard chain is cyclic, i.e. `provider1` points to `provider2` which points to `provider1`. In the `client` implementation in this repo, this can cause a Stack Overflow (once it has happened ~130 times). It is therefore the duty of `client` to keep a record of all prior Wildcard locations, and break the chain with a local error code of `LOOP_DETECTED`.
+
+### Fallthrough.
+If the specified record doesn't exist, _AND_ the `.` record does not exist OR doesn't contain the `domain_ip` and `domain_port` values, `dns_provider` returns the error code `MISDIRECTED`, and drops the connection.
+> [!WARNING]
+> `MISDIRECTED` is likely an unsuitable error code to be returned. `MISDIRCTED` indicates that the request was not of a valid recognisable format that `dns_provider` could interpret. However, `dns_provider` _was_ able to interpret the request, except that it could not resolve the request.
+
+```console
+\xA5\x01\x00\x00
+```
+which translates to
+- `dns_provider` has not moved. `dns_provider` could not locate the requested block in the `DNS` chain. `dns_provider` did not have a pointer to a sister `dns_provider` to resume the request.
+
+### Ending the Connection
+Once data has been sent to `client`, `dns_provider` is expected to silently drop the connection to `client`, as the handshake is now over.
