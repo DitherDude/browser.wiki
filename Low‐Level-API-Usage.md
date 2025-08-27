@@ -261,7 +261,7 @@ Once data has been sent to `client`, `dns_provider` is expected to silently drop
 ### List of Possible Responses
 The following table lists all the possible responses of `dns_provider` to a query. It should be followed in order from top-to-bottom. It is not intended to replace the [above](#response) information, but instead preview it for quick reference.
 | `is_last_block` | `STATUS CODE` | Data | Purpose |
-|:---------------:|:-------------:|------|---------|
+|:---------------:|:-------------:|:----:|---------|
 |-|`PERMANENT_REDIRECT`|`{dns_ip}:{port}`|The location of the new `dns_provider` if this current one is to become obsolete.|
 |`True`|`SUCCESS`|`{domain_ip}:{domain_port}`|The location of the requested `domain`.|
 |`True`|`FOUND`|`{dns_ip}:{port}`|The location of the `DNS` field of the requested record.|
