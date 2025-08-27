@@ -163,7 +163,7 @@ which translates to:
 
 ## Response
 > [!NOTE]
-> There are a multitude of responses that `dns_provider` can return to `client`. These will all be displayed concisely as a table at the end of this section. From this point on, the database that holds the data related to URL blocks is assumed to have at least the following columns: `name`, `domain_ip`, `domain_port`, `dns_ip`, and `dns_port`. There is no reason that `domain_ip`+`domain_port`, and `dns_ip`+`dns_port` should be separate (i.e. `name`, `domain`, and `dns` should be sufficient). However, as this is how I initially set this system up, this is what will be followed in the below documentation.
+> There are a multitude of responses that `dns_provider` can return to `client`. These will all be displayed concisely as a table [at the end of this section](#list-of-possible-responses). From this point on, the database that holds the data related to URL blocks is assumed to have at least the following columns: `name`, `domain_ip`, `domain_port`, `dns_ip`, and `dns_port`. There is no reason that `domain_ip`+`domain_port`, and `dns_ip`+`dns_port` should be separate (i.e. `name`, `domain`, and `dns` should be sufficient). However, as this is how I initially set this system up, this is what will be followed in the below documentation.
 
 > [!WARNING]
 > This code uses `is_some()` and `unwrap()` syntax instead of `if let Some(...)`. This will likely be [[corrected|Universal-Information#unwrap]] in a future commit.
@@ -234,7 +234,7 @@ If the record is missing all four fields (i.e. they are all NULL, but the record
 > This _should_ return the status code `GONE` like it does for `is_last_block` (True).
 
 ### Resolve Wildcard
-If the record cannot be found, the `.` record is _again_ queried - but this time for the fields `domain_ip` and `domain_port`. The location these feilds point to indicate where the next sister `dns_provider` is located. Think of this as a kind of webring: This record ties in numerous `dns_provider`s into one long chain. If the current `dns_provider` exhausts its records, it returns to the client a location where the next `dns_provider` is, the the query can be resumed there. Think of an example where there is `provider1` which holds records starting with `a-m`, and `provider2` which holds records starting with `n-z`. If `client` requests `website` from `provider1`, `provider1` will exhaust its database, as it does not hold records starting with the letter `w`, and thus tells `client` where the sister `provider2` is. `client` will then repeat the request for `website` to `provider2`, who has the record. `provider2` will return the result as shown above (will link). This Wildcard record is returned to `client` with status code `NON_AUTHORITATIVE` in the format `{domain_ip}:{domain_port}`. E.g.
+If the record cannot be found, the `.` record is _again_ queried - but this time for the fields `domain_ip` and `domain_port`. The location these feilds point to indicate where the next sister `dns_provider` is located. Think of this as a kind of webring: This record ties in numerous `dns_provider`s into one long chain. If the current `dns_provider` exhausts its records, it returns to the client a location where the next `dns_provider` is, the the query can be resumed there. Think of an example where there is `provider1` which holds records starting with `a-m`, and `provider2` which holds records starting with `n-z`. If `client` requests `website` from `provider1`, `provider1` will exhaust its database, as it does not hold records starting with the letter `w`, and thus tells `client` where the sister `provider2` is. `client` will then repeat the request for `website` to `provider2`, who has the record. `provider2` will return the result as shown [above](#response). This Wildcard record is returned to `client` with status code `NON_AUTHORITATIVE` in the format `{domain_ip}:{domain_port}`. E.g.
 ```console
 \xCB\x00\x00\x00\x31\x39\x32\x2E\x31\x36\x38\x2E\x30\x2E\x34\x3A\x36\x32\x30\x32
 ```
@@ -257,3 +257,16 @@ which translates to
 
 ### Ending the Connection
 Once data has been sent to `client`, `dns_provider` is expected to silently drop the connection to `client`, as the handshake is now over.
+
+### List of Possible Responses
+The following table lists all the possible responses of `dns_provider` to a query. It should be followed in order from top-to-bottom. It is not intended to replace the [above](#response) information, but instead preview it for quick reference.
+| `is_last_block` | `STATUS CODE` | Data | Purpose |
+|:---------------:|:-------------:|------|---------|
+|-|`PERMANENT_REDIRECT`|`{dns_ip}:{port}`|The location of the new `dns_provider` if this current one is to become obsolete.|
+|`True`|`SUCCESS`|`{domain_ip}:{domain_port}`|The location of the requested `domain`.|
+|`True`|`FOUND`|`{dns_ip}:{port}`|The location of the `DNS` field of the requested record.|
+|`True`|`GONE`|-|There is no location associated with the requested record; however the record _does_ exist.|
+|`False`|`FOUND`|`{dns_ip}:{port}`|The location of the requested `DNS`.|
+|`False`|SUCCESS`|`{domain_ip}:{domain_port}`|The location of the `domain` field of the requested record.|
+|-|`NON_AUTHORITATIVE`|`{domain_ip}:{domain_port}`|The location of the sister `dns_provider`.|
+|-|`MISDIRECTED`|-|Exhausted all attempts to locate the requested record.|
