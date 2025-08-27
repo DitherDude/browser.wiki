@@ -44,7 +44,7 @@ A sample packet could look like this:
 \x00\x00\x00\x00\x01\x00\x00\x00\x01\x00\x00\x00\x4D\x52\x4B\x44\x4E\x48\x54\x4D\x4C\x58\x2F\x70\x61\x67\x65
 ```
 which translates to:
-- Client is using version `0.1.1`
+- Client is using version `0.1.1`.
 - Client supports protocols `MRKDN` and `HTMLX`. As `MRKDN` is before `HTMLX`, `MRKDN` is preferred over `HTMLX`.
 - Client would like to access endpoint `/page`.
 
@@ -119,7 +119,7 @@ which translates to:
 - `server` resolved to stack `MRKDN`.
 - `server` sent file payload of `# Hello, World!` to client.
 
-The connection to the client is now dropped silently, and the connection handshake is over.
+The connection to `client` is now dropped silently, and the connection handshake is over.
 
 ## DNS Provider
 > [!CAUTION]
@@ -137,7 +137,7 @@ This version is then compared against `server`'s version. See [[Compatibility|Un
 - The client's version is too new for `server` and is not compatible => return error code `DOWNGRADE_REQUIRED`.
 - The client's version it too old for `server` and is not compatible => return error code `UPGRADE_REQUIRED`.
 > [!CAUTION]
-> `is_last_block` is likely supposed to be byte `12`. I will confirm this when I write the Backend page.
+> `is_last_block` is likely supposed to be byte `12`. I will confirm this when I write the Backend (will link) page.
 
 `data` is set to bytes `13` and onward, and `is_last_block` (Bool) is set to byte `13`
 | Bytes start | Bytes stop | Data type | Usage |
@@ -149,3 +149,65 @@ This version is then compared against `server`'s version. See [[Compatibility|Un
 ### `is_last_block: Bool`
 > [!NOTE]
 > For this example, assume the user requests to resolve `my.site.com`. To prevent confusion with future websites, I will use local `192.168.0.XXX` IPs as the "resolved" addresses. 
+
+When resolving a URL, `dns_provider` needs to know if the data you are requesting is the last block in the chain of URL blocks. Using the above example, if we query the `dns_provider` for all of `com`'s children for `site`, we want it to return the address of where we should query the block `my` - and _not_ return the location of the webpage for `site.com`! The `is_last_block` flag ensures that we return the specific record fields for our query type.
+
+A sample packet could look like this:
+```console
+\x00\x00\x00\x00\x01\x00\x00\x00\x01\x00\x00\x00\xFF\x73\x69\x74\x65
+```
+which translates to:
+- Client is using version `0.1.1`.
+- Client has the `is_last_block` bool set to 0x73.
+- Client is requesting the block `site`.
+
+## Response
+> [!NOTE]
+> There are a multitude of responses that `dns_provider` can return to `client`. These will all be displayed concisely as a table at the end of this section. From this point on, the database that holds the data related to URL blocks is assumed to have at least the following columns: `name`, `domain_ip`, `domain_port`, `dns_ip`, and `dns_port`. There is no reason that `domain_ip`+`domain_port`, and `dns_ip`+`dns_port` should be separate (i.e. `name`, `domain`, and `dns` should be sufficient). However, as this is how I initially set this system up, this is what will be followed in the below documentation.
+
+> [!WARNING]
+> This code uses `is_some()` and `unwrap()` syntax instead of `if let Some(...)`. This will likely be [[corrected|Universal-Information#unwrap]] in a future commit.
+### The Wildcard Record
+This special record is denoted by the `.` value, as it is a value that can be gauranteed won't collide with any valid records in the database. It has two uses; the first of which will be covered right here: The `dns` record.
+In the event that this `dns_provider` is to move locations, `dns_provider` needs a way to inform `client` that all future requests should be sent to the new `dns_provider`. If the `.` record exists AND has `dns_ip` and `dns_port` values, `dns_provider` notifies `client` with error code `PERMANENT_REDIRECT` that it (`dns_provider`) is obsolete, and that the new (specified) `dns_provider` should be used. The new location is sent in the format `{dns_ip}:{dns_port}`.
+A sample `PERMANENT_REDIRECT` response could look like this:
+```console
+\x2D\x01\x00\x00\x31\x39\x32\x2E\x31\x36\x38\x2E\x30\x2E\x32\x3A\x36\x32\x30\x32
+```
+which translates to:
+- `dns_provider` has moved to `192.168.0.2` port `6202`. All future DNS queries intended for this `dns_provider` should be instead forwarded to `192.168.0.2:6202`.
+
+The connection to `client` is now dropped silently, and the connection handshake is over.
+
+### Requested Block Record.
+If the `.` record is non-existent, or doesn't have `dns_ip` and `dns_port` values, the database is re-queried for `client`'s specified block's `domain_ip`, `domain_port`, `dns_ip`, and `dns_port` fields. In this example, this would be the `my` block of the `site` `dns_provider`, OR the `site` block of the `com` `dns_provider`. If the record does not exist, see [[Missing Record|#missing-record]]. `is_last_bool` is mow checked.
+
+> [!CAUTION]
+> The `is_last_bool` implementation of status codes is a literal hellhole. I will have to investigate if the below implementation of `GONE` is correct OR if it should align with the one specified in [[Universal Information|Universal-Information#status-codes]], and update the code. It should be assumed, however, that the implementation specified in [[Universal Information|Universal-Information#status-codes]] is correct, and that the `dns_provider` code below is corrupted.
+
+#### `is_last_bool` (True)
+If the record has `domain_ip` and `domain_port`, the record is returned to `client` in the format `{domain_ip}:{domain_port}` with status code `SUCCESS`. E.g.
+```console
+\xC8\x00\x00\x00\x31\x39\x32\x2E\x31\x36\x38\x2E\x30\x2E\x33\x3A\x36\x32\x30\x34
+```
+which translates to
+- Block (which was the last block of a DNS block-chain) points to the `domain` at `192.168.0.3` port `6204`.
+
+If the record _does not_ has a `domain_ip` or `domain_port`, (i.e. these values are `NULL`), `dns_ip` and `dns_port` are read. If they exist, they are returned to client with status code `FOUND` in the format `{dns_ip}:{dns_port}`. E.g.
+```console
+\x2E\x01\x00\x00\x31\x39\x32\x2E\x31\x36\x38\x2E\x30\x2E\x33\x3A\x36\x32\x30\x32
+```
+which translates to
+- Status code `FOUND`.
+- `dns_provider` acknowledges that `client` requested this record as `is_last_block`. However, the record held a `DNS` value instead of the requested `domain` value. Hence, while the record _was_ found, there is no `domain` at the requested location. The `DNS` value in the record points to `192.168.0.3` port `6202`.
+
+If the record is missing all four fields (i.e. they are all `NULL`, but the record _does_ exist), the status code `GONE` is sent to `client`.
+> [!TIP]
+> Creating a record like so is usually for reserving blocks - i.e. you hint to `client` that while no block exists here _yet_, one will likely be here soon, OR that this block may not be requested for personal ownership, as it is in use. However, this is not the recommended implementation for parking blocks.
+
+A sample response could be:
+```
+\x9A\x01\x00\x00
+```
+which translates to
+- `dns_provider` has found the requested record, but there was no data associated with it.
