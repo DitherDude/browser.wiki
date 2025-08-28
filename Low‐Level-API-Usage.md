@@ -121,9 +121,9 @@ which translates to:
 
 The connection to `client` is now dropped silently, and the connection handshake is over.
 
-## DNS Provider
+# DNS Provider
 > [!CAUTION]
-> The code of version `0.1.1` is completely fucked up. While I will fix it in a future commit, for now I will preempt each erroneous section of the API with a CAUTION box like this.
+> The code of version `0.1.1` is completely fucked up. While this will hopefully be fixed in a future commit, for now this wiki preempt each erroneous section of the API with a CAUTION box like this.
 
 ## On Connection
 The client will initiate a connection with the server with a data packet of size 14 bytes or greater. If the data is too short, the server responds with a `TOO_SMALL` error code. The data received is to be chunked accordingly:
@@ -137,12 +137,12 @@ This version is then compared against `server`'s version. See [[Compatibility|Un
 - The client's version is too new for `server` and is not compatible => return error code `DOWNGRADE_REQUIRED`.
 - The client's version it too old for `server` and is not compatible => return error code `UPGRADE_REQUIRED`.
 > [!CAUTION]
-> `is_last_block` is likely supposed to be byte `12`. I will confirm this when I write the Backend (will link) page.
+> `is_last_block` is likely supposed to be byte `12`. I will confirm this when I write the Backend (will link) wiki page.
 
 `data` is set to bytes `13` and onward, and `is_last_block` (Bool) is set to byte `13`
 | Bytes start | Bytes stop | Data type | Usage |
 |:-----------:|:----------:|:---------:|-------|
-|`12`|`12`|`Garbage`|`{UNUSED}. Likely supposed to be the value for `is_last_block`.|
+|`12`|`12`|`Garbage`|`{UNUSED}`. Likely supposed to be the value for `is_last_block`.|
 |`13`|`13`|`Bool`|`is_last_block`. Note how this is _also_ the first byte of `data`.|
 |`13`|`EOF`|`String`|`data`; The block in a DNS chain that the user is requesting.|
 
@@ -150,7 +150,7 @@ This version is then compared against `server`'s version. See [[Compatibility|Un
 > [!NOTE]
 > For this example, assume the user requests to resolve `my.site.com`. To prevent confusion with future websites, I will use local `192.168.0.XXX` IPs as the "resolved" addresses. 
 
-When resolving a URL, `dns_provider` needs to know if the data you are requesting is the last block in the chain of URL blocks. Using the above example, if we query the `dns_provider` for all of `com`'s children for `site`, we want it to return the address of where we should query the block `my` - and _not_ return the location of the webpage for `site.com`! The `is_last_block` flag ensures that we return the specific record fields for our query type.
+When resolving a URL, `dns_provider` needs to know if the data you are requesting is the last block in the chain of URL blocks. Using the above example, if we query the `dns_provider` for all of `com`'s children for `site`, we want it to return the address of where we should query the block `my` - and _not_ return the location of the webpage for `site.com`. The `is_last_block` flag ensures that we return the specific record fields for our query type.
 
 A sample packet could look like this:
 ```console
@@ -159,17 +159,17 @@ A sample packet could look like this:
 which translates to:
 - Client is using version `0.1.1`.
 - Client has the `is_last_block` bool set to 0x73.
-- Client is requesting the block `site`.
+- Client is requesting the block "`site`".
 
 ## Response
 > [!NOTE]
-> There are a multitude of responses that `dns_provider` can return to `client`. These will all be displayed concisely as a table [at the end of this section](#list-of-possible-responses). From this point on, the database that holds the data related to URL blocks is assumed to have at least the following columns: `name`, `domain_ip`, `domain_port`, `dns_ip`, and `dns_port`. There is no reason that `domain_ip`+`domain_port`, and `dns_ip`+`dns_port` should be separate (i.e. `name`, `domain`, and `dns` should be sufficient). However, as this is how I initially set this system up, this is what will be followed in the below documentation.
+> There [are](https://forum.wordreference.com/threads/multitude-there-is-are-a-multitude.122329/) a multitude of responses that `dns_provider` can return to `client`. These will all be displayed concisely as a table [at the end of this section](#list-of-possible-responses). From this point on, the database that holds the data related to URL blocks is assumed to have at least the following columns: `name`, `domain_ip`, `domain_port`, `dns_ip`, and `dns_port`. There is no reason that `domain_ip`+`domain_port`, and `dns_ip`+`dns_port` should be separate (i.e. `name`, `domain`, and `dns` should be sufficient). However, as this is how the system was initially set up, this is what will be followed in the below documentation.
 
 > [!WARNING]
 > This code uses `is_some()` and `unwrap()` syntax instead of `if let Some(...)`. This will likely be [[corrected|Universal-Information#unwrap]] in a future commit.
 ### The Wildcard Record
-This special record is denoted by the `.` value, as it is a value that can be gauranteed won't collide with any valid records in the database. It has two uses; the first of which will be covered right here: The `dns` record.
-In the event that this `dns_provider` is to move locations, `dns_provider` needs a way to inform `client` that all future requests should be sent to the new `dns_provider`. If the `.` record exists AND has `dns_ip` and `dns_port` values, `dns_provider` notifies `client` with error code `PERMANENT_REDIRECT` that it (`dns_provider`) is obsolete, and that the new (specified) `dns_provider` should be used. The new location is sent in the format `{dns_ip}:{dns_port}`.
+This special record is denoted by the `.` value, as it is a value that can be guaranteed won't collide with any valid records in the database. Though this record has a [second use](#resolve-wildcard), only the first will be covered for now: The `dns` record.
+In the event that this `dns_provider` is to move locations, `dns_provider` needs a way to inform `client` that all future requests should be sent to the new `dns_provider`. If the `.` record exists AND has `dns_ip` and `dns_port` values, `dns_provider` notifies `client` with error code `PERMANENT_REDIRECT` that it (`dns_provider`) is obsolete, and that the new (specified) `dns_provider` should be used instead. The new location is sent in the format `{dns_ip}:{dns_port}`.
 A sample `PERMANENT_REDIRECT` response could look like this:
 ```console
 \x2D\x01\x00\x00\x31\x39\x32\x2E\x31\x36\x38\x2E\x30\x2E\x32\x3A\x36\x32\x30\x32
@@ -177,8 +177,8 @@ A sample `PERMANENT_REDIRECT` response could look like this:
 which translates to:
 - `dns_provider` has moved to `192.168.0.2` port `6202`. All future DNS queries intended for this `dns_provider` should be instead forwarded to `192.168.0.2:6202`.
 
-### Requested Block Record.
-If the `.` record is non-existent, or doesn't have `dns_ip` and `dns_port` values, the database is re-queried for `client`'s specified block's `domain_ip`, `domain_port`, `dns_ip`, and `dns_port` fields. In this example, this would be the `my` block of the `site` `dns_provider`, OR the `site` block of the `com` `dns_provider`. If the record does not exist, see [Resolve Wildcard](#resolve-wildcard). `is_last_block` is mow checked.
+### Requested Block Record
+If the `.` record is non-existent, or doesn't have `dns_ip` and `dns_port` values, the database is re-queried for `client`'s specified block's `domain_ip`, `domain_port`, `dns_ip`, and `dns_port` fields. In this example, this would be the `my` block of the `site` `dns_provider`, OR the `site` block of the `com` `dns_provider`. If the record does not exist, see [Resolve Wildcard](#resolve-wildcard). `is_last_block` is now checked.
 
 > [!CAUTION]
 > The `is_last_block` implementation of status codes is a literal hellhole. I will have to investigate if the below implementation of `GONE` is correct OR if it should align with the one specified in [[Universal Information|Universal-Information#status-codes]], and update the code. It should be assumed, however, that the implementation specified in [[Universal Information|Universal-Information#status-codes]] is correct, and that the `dns_provider` code below is corrupted.
@@ -191,7 +191,7 @@ If the record has `domain_ip` and `domain_port`, the record is returned to `clie
 which translates to
 - Block (which was the last block of a DNS block-chain) points to the `domain` at `192.168.0.3` port `6204`.
 
-If the record _does not_ has a `domain_ip` or `domain_port`, (i.e. these values are `NULL`), `dns_ip` and `dns_port` are read. If they exist, they are returned to client with status code `FOUND` in the format `{dns_ip}:{dns_port}`. E.g.
+If the record _does not_ have a `domain_ip` or `domain_port`, (i.e. these values are `NULL`), `dns_ip` and `dns_port` are read. If they exist, they are returned to client with status code `FOUND` in the format `{dns_ip}:{dns_port}`. E.g.
 ```console
 \x2E\x01\x00\x00\x31\x39\x32\x2E\x31\x36\x38\x2E\x30\x2E\x33\x3A\x36\x32\x30\x32
 ```
@@ -201,7 +201,7 @@ which translates to
 
 If the record is missing all four fields (i.e. they are all `NULL`, but the record _does_ exist), the status code `GONE` is sent to `client`.
 > [!TIP]
-> Creating a record like so is usually for reserving blocks - i.e. you hint to `client` that while no block exists here _yet_, one will likely be here soon, OR that this block may not be requested for personal ownership, as it is in use. However, this is not the recommended implementation for parking blocks.
+> Creating a record like so is usually for reserving blocks - i.e. you hint to `client` that while no block exists here _yet_, one will likely be here soon, or that this block may not be requested for personal ownership, as it is in use. However, this is not the recommended implementation for parking blocks.
 
 A sample response could be:
 ```
@@ -214,27 +214,27 @@ which translates to
 > [!CAUTION]
 > Status codes `SUCCESS` and `FOUND` below should likely be swapped.
 
-If the record has `dns_ip` and `dns_port`, the record is returned to client in the format {dns_ip}:{dns_port} with status code FOUND. E.g.
+If the record has `dns_ip` and `dns_port`, the record is returned to client in the format `{dns_ip}:{dns_port}` with status code `FOUND`. E.g.
 ```console
 \x2E\x01\x00\x00\x31\x39\x32\x2E\x31\x36\x38\x2E\x30\x2E\x33\x3A\x36\x32\x30\x32
 ```
 which translates to
 - Intermediary block points to the `dns_provider` at `192.168.0.3` port `6202`.
 
-If the record does not has a `dns_ip` or `dns_port`, (i.e. these values are NULL`), `domain_ip` and `domain_port` are read. If they exist, they are returned to `client` with status code `SUCCESS` in the format `{domain_ip}:{domain_port}`. E.g.
-```
+If the record _does not_ have a `dns_ip` or `dns_port`, (i.e. these values are `NULL`), `domain_ip` and `domain_port` are read. If they exist, they are returned to `client` with status code `SUCCESS` in the format `{domain_ip}:{domain_port}`. E.g.
+```console
 \xC8\x00\x00\x00\x31\x39\x32\x2E\x31\x36\x38\x2E\x30\x2E\x33\x3A\x36\x32\x30\x34
 ```
 which translates to
 - Status code `SUCCESS`
 - `dns_provider` acknowledges that `client` requested this record as an intermediary block - i.e. as a `DNS`. However, the record held a `domain` value instead of the requested `DNS` value. Hence, while the record _was_ found, there is no `dns_provider` at the specified location. The `domain` value in the record points to `192.168.0.3` port `6204`.
 
-If the record is missing all four fields (i.e. they are all NULL, but the record does exist), see [Resolve Wildcard](#resolve-wildcard).
+If the record is missing all four fields (i.e. they are all `NULL`, but the record _does_ exist), see [Resolve Wildcard](#resolve-wildcard).
 > [!CAUTION]
 > This _should_ return the status code `GONE` like it does for `is_last_block` (True).
 
 ### Resolve Wildcard
-If the record cannot be found, the `.` record is _again_ queried - but this time for the fields `domain_ip` and `domain_port`. The location these feilds point to indicate where the next sister `dns_provider` is located. Think of this as a kind of webring: This record ties in numerous `dns_provider`s into one long chain. If the current `dns_provider` exhausts its records, it returns to the client a location where the next `dns_provider` is, the the query can be resumed there. Think of an example where there is `provider1` which holds records starting with `a-m`, and `provider2` which holds records starting with `n-z`. If `client` requests `website` from `provider1`, `provider1` will exhaust its database, as it does not hold records starting with the letter `w`, and thus tells `client` where the sister `provider2` is. `client` will then repeat the request for `website` to `provider2`, who has the record. `provider2` will return the result as shown [above](#response). This Wildcard record is returned to `client` with status code `NON_AUTHORITATIVE` in the format `{domain_ip}:{domain_port}`. E.g.
+If the record cannot be found, the `.` record is _again_ queried - but this time for the fields `domain_ip` and `domain_port`. The location these fields point to indicate where the next sister `dns_provider` is located, if at all. Think of this as a kind of webring: This record ties in numerous `dns_provider`s into one long chain. If the current `dns_provider` exhausts its records, it returns to the client a location where the next `dns_provider` is, and the query can be resumed there. Think of an example where there is `provider1` which holds records starting with `a-m`, and `provider2` which holds records starting with `n-z`. If `client` requests `website` from `provider1`, `provider1` will exhaust its database, as it does not hold records starting with the letter `w`, and thus tells `client` where the sister `provider2` is. `client` will then repeat the request for `website` to `provider2`, who has the record. `provider2` will return the result as shown [above](#response). This Wildcard record is returned to `client` with status code `NON_AUTHORITATIVE` in the format `{domain_ip}:{domain_port}`. E.g.
 ```console
 \xCB\x00\x00\x00\x31\x39\x32\x2E\x31\x36\x38\x2E\x30\x2E\x34\x3A\x36\x32\x30\x32
 ```
@@ -242,13 +242,14 @@ which translates to
 - `dns_provider` has exhausted its database, and couldn't find the specifed record. However, `client` should be aware that `dns_provider` located at `192.168.0.4` port `6202` is the next `dns_provider` in the chain, and should be queried for the requested record.
 
 > [!WARNING]
-> It is possible that the Wildcard chain is cyclic, i.e. `provider1` points to `provider2` which points to `provider1`. In the `client` implementation in this repo, this can cause a Stack Overflow (once it has happened ~130 times). It is therefore the duty of `client` to keep a record of all prior Wildcard locations, and break the chain with a local error code of `LOOP_DETECTED`.
+> It is possible that the Wildcard chain is cyclic, i.e. `provider1` points to `provider2` which points to `provider1`. In the `client` implementation in this repo, this can cause a Stack Overflow (which requires ~130 `NON_AUTHORITATIVE` redirects). It is therefore the duty of `client` to keep a record of all prior Wildcard locations, and break the chain with a local error code of `LOOP_DETECTED` if a `dns_provider` is to appear again.
 
-### Fallthrough.
-If the specified record doesn't exist, _AND_ the `.` record does not exist OR doesn't contain the `domain_ip` and `domain_port` values, `dns_provider` returns the error code `MISDIRECTED`, and drops the connection.
+### Fallthrough
+If the specified record doesn't exist, _and_ the `.` record does not exist or doesn't contain the `domain_ip` and `domain_port` values, `dns_provider` returns the error code `MISDIRECTED`, and drops the connection.
 > [!WARNING]
 > `MISDIRECTED` is likely an unsuitable error code to be returned. `MISDIRCTED` indicates that the request was not of a valid recognisable format that `dns_provider` could interpret. However, `dns_provider` _was_ able to interpret the request, except that it could not resolve the request.
 
+A sample response could look like:
 ```console
 \xA5\x01\x00\x00
 ```
