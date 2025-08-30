@@ -7,3 +7,6 @@ This wiki is a work in progress. Please head to [[Getting Started|getting-starte
 - [ ] `utils` => Remove `NOT_IMPLEMENTED`
 - [ ] `workspace` => Bump `async-std` from `1.13.1` to `1.13.2`
 - [ ] `workspace` => Remove `runtime-async-std` redundant import from `sqlx`
+- [ ] `dns_provider` => Replace `is_some()` and `unwrap()` to `if let Some()`
+- [ ] `dns_provider` => Change `is_last_block` bool to read from correct byte.
+- [ ] `dns_provider` => Ensure error/status codes are used correctly.
