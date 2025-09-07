@@ -10,3 +10,4 @@ This wiki is a work in progress. Please head to [[Getting Started|getting-starte
 - [ ] `dns_provider` => Replace `is_some()` and `unwrap()` to `if let Some()`
 - [ ] `dns_provider` => Change `is_last_block` bool to read from correct byte.
 - [ ] `dns_provider` => Ensure error/status codes are used correctly.
+- [ ] `frontend` => Reduce the `SearchEntry` search_delay value.
