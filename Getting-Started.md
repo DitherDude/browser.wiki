@@ -139,7 +139,7 @@ Flags are the parameters passed into the executable binaries at runtime. Each `f
 |`server`|`s`|`stacks`|`String`|No|-|The location of the stacks file. See [[Creating a stacks.txt File\|Low‐Level-API-Usage#creating-a-stackstxt-file]].|
 |`dns_provider`|`o`|`overwrite`|-|No|`false`|Whether to overwrite the `dns_records` table if it is structurally misconfigured. (`true` => overwrite erroneous `dns_records` table). Ill-advised to run, as it may cause potential data loss.|
 |`dns_provider`|`p`|`port`|`u32`|No|`6202`|The port `dns_provider` is to run on.|
-|`dns_provider`|`s`|`sql-url`|`String`|No|`mysql://root:password@`<br>`localhost:3306/dns`| The url for the database to host the `dns_records` table.|
+|`dns_provider`|`s`|`sql-url`|`String`|No|`mysql://`<br>`root:password@`<br>`localhost:3306/dns`| The url for the database to host the `dns_records` table.|
 |`dns_cacher`|`o`|`overwrite`|-|No|`false`|Whether to overwrite the `dns_cache` table if it is structurally misconfigured. (`true` => overwrite erroneous `dns_cache` table). Ill-advised to run, as it may cause potential data loss.|
 |`dns_cacher`|`p`|`port`|`u32`|No|`6203`|The port `dns_cacher` is to run on.|
-|`dns_cacher`|`s`|`sql-url`|`String`|No|`mysql://root:password@`<br>`localhost:3306/dns`| The url for the database to host the `dns_cache` table.|
+|`dns_cacher`|`s`|`sql-url`|`String`|No|`mysql://`<br>`root:password@`<br>`localhost:3306/dns`| The url for the database to host the `dns_cache` table.|
