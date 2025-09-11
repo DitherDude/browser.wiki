@@ -6,11 +6,14 @@
 # Rust Language-Specific Ethics
 This is a small list of laws I will always oblige by when using the Rust language, and by extension will advocate strongly that all contributions to any of my code follow these guidelines.
 
-## expect()
+## expect()*
 This one ties in strongly with the next law. Using `.expect()` in code shows careless error handling, as this always results in a panic - even if the error could've been preempted and safely handled. For example, if the user is requested to type in a username, and the readline has `.expect("Missing Username!");`, the program will panic, and the user will have to restart the program all over again - which could be very unfortunate if the user accidentally hit the `Return` key. Wrapping this in a `match` statement (or a `loop`) can instead check for a `Err(_)` value, and re-request the username, without needing the panic the program.
 
-## unwrap()
+## unwrap()*
 I swear you are trying to kill me. For example, even if there is a malicious user who sends a packet with no data, the server can still send a graceful termination message, without bloating the program output with `called unwrap() on None`.
+
+## *Tests
+The aforementioned laws are only true in regards to **executable code**, to ensure errors are handled gracefully. However, the _exact opposite_ is true with regards to tests - tests **should** panic when something goes wrong, as gracefully handling such cases usually defeats the purpose of code testing.
 
 ## package.workspace = true
 I **NEVER** want to have to deal with an issue where "it is working in `server` but then not working in `client`... even though the exact same code!? Oh right the `important-package` is version `2.0.3` in `server` and `1.18.4` in `client`..."
